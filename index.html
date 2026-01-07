@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Emperor's New Operating Model</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0b;
+            color: #e8e8e8;
+            font-family: 'Space Grotesk', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid #222;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #fff 0%, #888 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+        
+        .subtitle .framework-name {
+            color: #f59e0b;
+            font-weight: 700;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        select {
+            background: #151518;
+            border: 1px solid #333;
+            color: #f59e0b;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            padding: 0.75rem 1.25rem;
+            border-radius: 4px;
+            cursor: pointer;
+            min-width: 200px;
+            transition: all 0.2s ease;
+        }
+        
+        select:hover {
+            border-color: #f59e0b;
+        }
+        
+        select:focus {
+            outline: none;
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        }
+        
+        .framework-meta {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .meta-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            padding: 0.5rem 1rem;
+            background: #151518;
+            border: 1px solid #333;
+            border-radius: 4px;
+        }
+        
+        .meta-badge .label {
+            color: #666;
+        }
+        
+        .meta-badge .value {
+            font-weight: 700;
+        }
+        
+        .latency-value { color: #3b82f6; }
+        .autonomy-value { color: #22c55e; }
+        .signal-value { color: #f59e0b; }
+        
+        .signal-meter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .signal-bars {
+            display: flex;
+            gap: 2px;
+            align-items: flex-end;
+        }
+        
+        .signal-bar {
+            width: 4px;
+            background: #333;
+            border-radius: 1px;
+            transition: all 0.5s ease;
+        }
+        
+        .signal-bar:nth-child(1) { height: 6px; }
+        .signal-bar:nth-child(2) { height: 10px; }
+        .signal-bar:nth-child(3) { height: 14px; }
+        .signal-bar:nth-child(4) { height: 18px; }
+        .signal-bar:nth-child(5) { height: 22px; }
+        
+        .signal-bar.active {
+            background: #22c55e;
+        }
+        
+        .signal-bar.degraded {
+            background: #f59e0b;
+        }
+        
+        .signal-bar.critical {
+            background: #ef4444;
+        }
+        
+        .risk-warning {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            padding: 0.75rem 1rem;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: #ef4444;
+        }
+        
+        .risk-warning.visible {
+            display: flex;
+        }
+        
+        .risk-warning::before {
+            content: "⚠";
+        }
+        
+        .graph-container {
+            background: #0f0f12;
+            border: 1px solid #222;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        svg {
+            display: block;
+            width: 100%;
+            height: 650px;
+        }
+        
+        .node {
+            cursor: pointer;
+        }
+        
+        .node rect {
+            transition: all 0.2s ease;
+        }
+        
+        .node:hover rect {
+            filter: brightness(1.2);
+        }
+        
+        .node-label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            fill: #fff;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+        
+        .node-sublabel {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            fill: rgba(255,255,255,0.7);
+            text-anchor: middle;
+            pointer-events: none;
+        }
+        
+        .autonomy-bar-bg {
+            fill: rgba(0,0,0,0.3);
+        }
+        
+        .autonomy-bar-fill {
+            transition: all 0.5s ease;
+        }
+        
+        .autonomy-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7px;
+            fill: rgba(255,255,255,0.5);
+            text-anchor: middle;
+        }
+        
+        .link {
+            fill: none;
+            stroke-width: 2.5;
+            transition: all 0.5s ease;
+        }
+        
+        .link-animated {
+            stroke-dasharray: 8, 4;
+        }
+        
+        .link-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            fill: #666;
+            transition: opacity 0.5s ease;
+        }
+        
+        /* Glow filter for healthy signals */
+        .glow-high {
+            filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 8px currentColor);
+        }
+        
+        .glow-medium {
+            filter: drop-shadow(0 0 2px currentColor);
+        }
+        
+        /* Flicker animation for degraded signals */
+        @keyframes flicker {
+            0%, 100% { opacity: 0.4; }
+            10% { opacity: 0.35; }
+            20% { opacity: 0.45; }
+            30% { opacity: 0.3; }
+            40% { opacity: 0.5; }
+            50% { opacity: 0.35; }
+            60% { opacity: 0.45; }
+            70% { opacity: 0.3; }
+            80% { opacity: 0.4; }
+            90% { opacity: 0.35; }
+        }
+        
+        .flicker {
+            animation: flicker 2s infinite;
+        }
+        
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #0f0f12;
+            border: 1px solid #222;
+            border-radius: 8px;
+        }
+        
+        .legend-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .legend-section-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        
+        .legend-items {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #888;
+        }
+        
+        .legend-line {
+            width: 24px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        
+        .legend-line.dashed {
+            background: repeating-linear-gradient(
+                90deg,
+                currentColor 0px,
+                currentColor 5px,
+                transparent 5px,
+                transparent 8px
+            );
+            height: 3px;
+        }
+        
+        .legend-line.glowing {
+            box-shadow: 0 0 6px currentColor, 0 0 12px currentColor;
+        }
+        
+        .legend-line.dim {
+            opacity: 0.3;
+        }
+        
+        .insight-box {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, #1a1a1f 0%, #151518 100%);
+            border: 1px solid #333;
+            border-left: 4px solid #f59e0b;
+            border-radius: 4px;
+        }
+        
+        .insight-box h3 {
+            font-size: 1rem;
+            color: #f59e0b;
+            margin-bottom: 0.75rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .insight-box p {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #aaa;
+            margin-bottom: 0.75rem;
+        }
+        
+        .insight-box p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .insight-box em {
+            color: #888;
+            font-style: italic;
+        }
+        
+        .insight-box code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 0.1em 0.3em;
+            border-radius: 3px;
+            font-size: 0.85em;
+            color: #f59e0b;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: #1a1a1f;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 1rem;
+            font-size: 0.85rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            max-width: 300px;
+            z-index: 100;
+        }
+        
+        .tooltip.visible {
+            opacity: 1;
+        }
+        
+        .tooltip h4 {
+            color: #f59e0b;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .tooltip-aliases {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #888;
+            line-height: 1.6;
+        }
+        
+        .tooltip-aliases span {
+            display: block;
+        }
+        
+        .tooltip-aliases .framework {
+            color: #666;
+        }
+        
+        .tooltip-aliases .term {
+            color: #ccc;
+        }
+        
+        .recursion-hint {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: #444;
+            padding: 0.5rem 0.75rem;
+            background: rgba(0,0,0,0.5);
+            border-radius: 4px;
+        }
+        
+        .recursion-hint::before {
+            content: "∞";
+            margin-right: 0.5rem;
+            color: #f59e0b;
+        }
+        
+        .speed-indicator {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: #444;
+            padding: 0.5rem 0.75rem;
+            background: rgba(0,0,0,0.5);
+            border-radius: 4px;
+        }
+        
+        .speed-indicator .speed-label {
+            color: #3b82f6;
+        }
+        
+        .shannon-quote {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: #333;
+            padding: 0.5rem 0.75rem;
+            background: rgba(0,0,0,0.5);
+            border-radius: 4px;
+            max-width: 200px;
+            text-align: right;
+            font-style: italic;
+        }
+        
+        .shannon-quote .author {
+            display: block;
+            margin-top: 0.25rem;
+            color: #444;
+            font-style: normal;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>The Emperor's New Operating Model</h1>
+            <p class="subtitle">Currently wearing: <span class="framework-name">VSM (Viable System Model)</span></p>
+        </header>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="framework-select">Framework:</label>
+                <select id="framework-select">
+                    <option value="vsm">VSM (Viable System Model)</option>
+                    <option value="safe">SAFe (Scaled Agile)</option>
+                    <option value="tbm">TBM (Technology Business Mgmt)</option>
+                    <option value="spotify">Spotify Model</option>
+                    <option value="itil">ITIL 4</option>
+                    <option value="topologies">Team Topologies</option>
+                    <option value="togaf">TOGAF</option>
+                    <option value="lean">Lean / Toyota</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="framework-meta">
+            <div class="meta-badge">
+                <span class="label">Latency:</span>
+                <span class="value latency-value" id="latency-display">Low</span>
+            </div>
+            <div class="meta-badge">
+                <span class="label">S1 Autonomy:</span>
+                <span class="value autonomy-value" id="autonomy-display">High</span>
+            </div>
+            <div class="meta-badge">
+                <span class="label">Signal Health:</span>
+                <div class="signal-meter">
+                    <div class="signal-bars" id="signal-bars">
+                        <div class="signal-bar"></div>
+                        <div class="signal-bar"></div>
+                        <div class="signal-bar"></div>
+                        <div class="signal-bar"></div>
+                        <div class="signal-bar"></div>
+                    </div>
+                    <span class="value signal-value" id="signal-display">100%</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="risk-warning" id="risk-warning">
+            <span id="risk-text"></span>
+        </div>
+        
+        <div class="graph-container">
+            <svg id="graph"></svg>
+            <div class="speed-indicator">Signal flow: <span class="speed-label" id="speed-label">realtime</span></div>
+            <div class="shannon-quote">
+                "Information is the resolution of uncertainty"
+                <span class="author">— Claude Shannon</span>
+            </div>
+            <div class="recursion-hint">Each Operations unit is itself a viable system</div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-section">
+                <div class="legend-section-title">Edge Function</div>
+                <div class="legend-items">
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #f59e0b;"></div>
+                        <span>direction/boundaries</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ec4899;"></div>
+                        <span>balances</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ef4444;"></div>
+                        <span>regulates</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #3b82f6;"></div>
+                        <span>coordinates</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #a855f7;"></div>
+                        <span>audits</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #22c55e;"></div>
+                        <span>senses</span>
+                    </div>
+                </div>
+            </div>
+            <div class="legend-section">
+                <div class="legend-section-title">Signal Health</div>
+                <div class="legend-items">
+                    <div class="legend-item">
+                        <div class="legend-line glowing" style="background: #22c55e; color: #22c55e;"></div>
+                        <span>high signal</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #666;"></div>
+                        <span>degraded</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line dim" style="background: #444;"></div>
+                        <span>noise / decay</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="insight-box">
+            <h3>// Shannon's Revenge</h3>
+            <p>Every operating model is a self-regulating organism. Beer's VSM described the necessary functions in 1972. 
+               Everything since—SAFe, Spotify, ITIL, TBM—is vocabulary, not invention.</p>
+            <p>But topology isn't destiny. Shannon's information theory tells us: <code>H(Y|X) ≤ H(Y)</code> — every channel introduces noise. 
+               Each approval gate, each "governance checkpoint," each handoff <em>degrades the signal</em>. 
+               By the time strategy reaches the team, it may be unrecognizable static.</p>
+            <p>Watch the edges. In Lean, they glow — high bandwidth, low latency, minimal noise. 
+               In TOGAF, they flicker and fade — the signal is dying in transit. 
+               The consultants sell you the diagram. They don't show you the oscilloscope.</p>
+        </div>
+    </div>
+    
+    <div class="tooltip" id="tooltip"></div>
+    
+    <script>
+        // Color definitions for signal health interpolation
+        const healthyColors = {
+            regulates: { h: 0, s: 84, l: 60 },      // #ef4444
+            coordinates: { h: 217, s: 91, l: 60 },  // #3b82f6
+            audits: { h: 271, s: 81, l: 56 },       // #a855f7
+            senses: { h: 142, s: 71, l: 45 },       // #22c55e
+            sets_direction: { h: 38, s: 92, l: 50 },// #f59e0b
+            sets_boundaries: { h: 38, s: 92, l: 50 },
+            balances: { h: 330, s: 81, l: 60 },     // #ec4899
+            escalates: { h: 0, s: 84, l: 60 }
+        };
+        
+        // Degraded color (brownish gray)
+        const degradedColor = { h: 30, s: 10, l: 35 };
+        
+        function interpolateColor(healthy, degraded, health) {
+            // health: 0 = fully degraded, 1 = fully healthy
+            const h = healthy.h + (degraded.h - healthy.h) * (1 - health);
+            const s = healthy.s + (degraded.s - healthy.s) * (1 - health);
+            const l = healthy.l + (degraded.l - healthy.l) * (1 - health);
+            return `hsl(${h}, ${s}%, ${l}%)`;
+        }
+        
+        const frameworks = {
+            vsm: {
+                name: "VSM (Viable System Model)",
+                latency: "low",
+                latencyMs: 30,
+                autonomy: 100,
+                autonomyLabel: "High (by definition)",
+                signalHealth: 1.0,
+                warning: null,
+                speedLabel: "theoretical ideal",
+                terms: {
+                    identity: "System 5 (Identity)",
+                    strategy: "System 4 (Intelligence)",
+                    management: "System 3 (Control)",
+                    audit: "System 3* (Audit)",
+                    coordination: "System 2 (Coordination)",
+                    operations1: "System 1 (Operations)",
+                    operations2: "System 1 (Operations)",
+                    operations3: "System 1 (Operations)",
+                    environment: "Environment"
+                }
+            },
+            safe: {
+                name: "SAFe (Scaled Agile)",
+                latency: "high",
+                latencyMs: 120,
+                autonomy: 35,
+                autonomyLabel: "Low (often)",
+                signalHealth: 0.4,
+                warning: "S1 often lobotomized into execution-only. PI Planning creates 10-week latency. Signal degrades through ART → Team handoffs.",
+                speedLabel: "quarterly cycles",
+                terms: {
+                    identity: "Portfolio Vision & Strategic Themes",
+                    strategy: "Roadmaps & Architectural Runway",
+                    management: "PI Planning & Product Mgmt",
+                    audit: "Retrospectives & System Demos",
+                    coordination: "RTE & ART Sync",
+                    operations1: "Agile Team",
+                    operations2: "Agile Team",
+                    operations3: "Agile Team",
+                    environment: "Market & Customers"
+                }
+            },
+            tbm: {
+                name: "TBM (Technology Business Mgmt)",
+                latency: "high",
+                latencyMs: 150,
+                autonomy: 25,
+                autonomyLabel: "Very Low",
+                signalHealth: 0.35,
+                warning: "Financial control framework. S1 has minimal autonomy—'Towers' are cost centers. Strategy signal heavily attenuated by finance layers.",
+                speedLabel: "monthly/quarterly",
+                terms: {
+                    identity: "IT Strategy & Business Value",
+                    strategy: "Demand Shaping & Capabilities",
+                    management: "IT Finance & Run/Grow/Transform",
+                    audit: "Benchmarking & Unit Costing",
+                    coordination: "Cost Allocation",
+                    operations1: "Tower / Cost Pool",
+                    operations2: "Tower / Cost Pool",
+                    operations3: "Tower / Cost Pool",
+                    environment: "Business Units"
+                }
+            },
+            spotify: {
+                name: "Spotify Model",
+                latency: "low",
+                latencyMs: 25,
+                autonomy: 85,
+                autonomyLabel: "High",
+                signalHealth: 0.85,
+                warning: null,
+                speedLabel: "continuous",
+                terms: {
+                    identity: "Mission & Autonomy Principles",
+                    strategy: "Product Thinking & Bets",
+                    management: "Tribe Leads",
+                    audit: "Health Checks & Surveys",
+                    coordination: "Chapters & Guilds",
+                    operations1: "Squad",
+                    operations2: "Squad",
+                    operations3: "Squad",
+                    environment: "Users & Market"
+                }
+            },
+            itil: {
+                name: "ITIL 4",
+                latency: "medium",
+                latencyMs: 80,
+                autonomy: 40,
+                autonomyLabel: "Medium-Low",
+                signalHealth: 0.55,
+                warning: "Process-heavy. S2 (Event Mgmt) often adds latency rather than reducing oscillation. Ticket queues introduce signal delay.",
+                speedLabel: "ticket-driven",
+                terms: {
+                    identity: "Service Strategy & Governance",
+                    strategy: "Strategy Mgmt & Demand Mgmt",
+                    management: "Capacity Mgmt & SLAs",
+                    audit: "CSI & Audits",
+                    coordination: "Event Mgmt & Swarming",
+                    operations1: "Service Operation",
+                    operations2: "Service Operation",
+                    operations3: "Service Operation",
+                    environment: "Customers & Users"
+                }
+            },
+            topologies: {
+                name: "Team Topologies",
+                latency: "low",
+                latencyMs: 30,
+                autonomy: 80,
+                autonomyLabel: "High",
+                signalHealth: 0.82,
+                warning: null,
+                speedLabel: "interaction-driven",
+                terms: {
+                    identity: "Org Purpose & Cognitive Load",
+                    strategy: "Enabling Teams",
+                    management: "Flow Optimization",
+                    audit: "Team Interaction Modes",
+                    coordination: "Platform Teams",
+                    operations1: "Stream-aligned Team",
+                    operations2: "Stream-aligned Team",
+                    operations3: "Stream-aligned Team",
+                    environment: "Value Streams"
+                }
+            },
+            togaf: {
+                name: "TOGAF",
+                latency: "very high",
+                latencyMs: 200,
+                autonomy: 20,
+                autonomyLabel: "Very Low",
+                signalHealth: 0.2,
+                warning: "Architecture Review Board creates massive latency. Signal-to-noise ratio approaches zero. S1 (Projects) receive static, not strategy.",
+                speedLabel: "governance cycles",
+                terms: {
+                    identity: "Principles & Vision",
+                    strategy: "Architecture Strategy",
+                    management: "Business Architecture",
+                    audit: "Architecture Review Board",
+                    coordination: "Architecture Governance",
+                    operations1: "Project / Solution",
+                    operations2: "Project / Solution",
+                    operations3: "Project / Solution",
+                    environment: "Business Environment"
+                }
+            },
+            lean: {
+                name: "Lean / Toyota Production System",
+                latency: "very low",
+                latencyMs: 15,
+                autonomy: 90,
+                autonomyLabel: "Very High",
+                signalHealth: 0.95,
+                warning: null,
+                speedLabel: "realtime / pull",
+                terms: {
+                    identity: "True North & Respect for People",
+                    strategy: "Hoshin Kanri & A3 Thinking",
+                    management: "Kaizen & Flow Metrics",
+                    audit: "Gemba Walks & Andon",
+                    coordination: "Pull Systems & Heijunka",
+                    operations1: "Value Stream Cell",
+                    operations2: "Value Stream Cell",
+                    operations3: "Value Stream Cell",
+                    environment: "Customer Demand"
+                }
+            }
+        };
+
+        function getAliases(nodeId) {
+            const aliases = [];
+            for (const [key, fw] of Object.entries(frameworks)) {
+                aliases.push({ framework: fw.name.split(' (')[0], term: fw.terms[nodeId] });
+            }
+            return aliases;
+        }
+
+        const nodeColors = {
+            identity: "#f59e0b",
+            strategy: "#22c55e",
+            management: "#3b82f6",
+            audit: "#a855f7",
+            coordination: "#06b6d4",
+            operations1: "#6366f1",
+            operations2: "#6366f1",
+            operations3: "#6366f1",
+            environment: "#6b7280"
+        };
+
+        const nodePositions = {
+            identity: { x: 500, y: 60 },
+            strategy: { x: 280, y: 180 },
+            management: { x: 720, y: 180 },
+            audit: { x: 880, y: 350 },
+            coordination: { x: 500, y: 320 },
+            operations1: { x: 280, y: 520 },
+            operations2: { x: 500, y: 520 },
+            operations3: { x: 720, y: 520 },
+            environment: { x: 80, y: 180 }
+        };
+
+        const links = [
+            { source: "identity", target: "strategy", type: "sets_direction" },
+            { source: "identity", target: "management", type: "sets_boundaries" },
+            { source: "strategy", target: "management", type: "balances", bidirectional: true },
+            { source: "strategy", target: "environment", type: "senses" },
+            { source: "management", target: "coordination", type: "regulates" },
+            { source: "management", target: "operations1", type: "regulates" },
+            { source: "management", target: "operations2", type: "regulates" },
+            { source: "management", target: "operations3", type: "regulates" },
+            { source: "coordination", target: "operations1", type: "coordinates" },
+            { source: "coordination", target: "operations2", type: "coordinates" },
+            { source: "coordination", target: "operations3", type: "coordinates" },
+            { source: "audit", target: "operations1", type: "audits" },
+            { source: "audit", target: "operations2", type: "audits" },
+            { source: "audit", target: "operations3", type: "audits" },
+            { source: "operations1", target: "identity", type: "escalates" },
+        ];
+
+        const width = 1000;
+        const height = 650;
+
+        const svg = d3.select("#graph")
+            .attr("viewBox", `0 0 ${width} ${height}`);
+
+        const defs = svg.append("defs");
+        
+        // Glow filter
+        const glowFilter = defs.append("filter")
+            .attr("id", "glow")
+            .attr("x", "-50%")
+            .attr("y", "-50%")
+            .attr("width", "200%")
+            .attr("height", "200%");
+        
+        glowFilter.append("feGaussianBlur")
+            .attr("stdDeviation", "3")
+            .attr("result", "coloredBlur");
+        
+        const glowMerge = glowFilter.append("feMerge");
+        glowMerge.append("feMergeNode").attr("in", "coloredBlur");
+        glowMerge.append("feMergeNode").attr("in", "SourceGraphic");
+
+        // Arrow markers for each type
+        const markerColors = {
+            "regulates": "#ef4444",
+            "coordinates": "#3b82f6",
+            "audits": "#a855f7",
+            "senses": "#22c55e",
+            "sets_direction": "#f59e0b",
+            "sets_boundaries": "#f59e0b",
+            "balances": "#ec4899",
+            "escalates": "#ef4444"
+        };
+
+        Object.entries(markerColors).forEach(([type, color]) => {
+            defs.append("marker")
+                .attr("id", `arrow-${type}`)
+                .attr("viewBox", "0 -5 10 10")
+                .attr("refX", 8)
+                .attr("refY", 0)
+                .attr("markerWidth", 6)
+                .attr("markerHeight", 6)
+                .attr("orient", "auto")
+                .append("path")
+                .attr("d", "M0,-5L10,0L0,5")
+                .attr("class", `arrow-${type}`)
+                .attr("fill", color);
+        });
+
+        const linkGroup = svg.append("g").attr("class", "links");
+        
+        function getLinkPath(d) {
+            const source = nodePositions[d.source];
+            const target = nodePositions[d.target];
+            
+            const dx = target.x - source.x;
+            const dy = target.y - source.y;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            
+            let offsetX = 0, offsetY = 0;
+            if (d.type === "balances") {
+                offsetX = -(dy / len) * 15;
+                offsetY = (dx / len) * 15;
+            }
+            
+            const x1 = source.x + offsetX;
+            const y1 = source.y + offsetY;
+            const x2 = target.x + offsetX;
+            const y2 = target.y + offsetY;
+            
+            const nodeRadius = 70;
+            const ratio1 = nodeRadius / len;
+            const ratio2 = (len - nodeRadius) / len;
+            
+            const startX = x1 + dx * ratio1;
+            const startY = y1 + dy * ratio1;
+            const endX = x1 + dx * ratio2;
+            const endY = y1 + dy * ratio2;
+            
+            return { startX, startY, endX, endY, midX: (startX + endX) / 2, midY: (startY + endY) / 2 };
+        }
+
+        const linkElements = [];
+        const linkLabels = [];
+        
+        links.forEach((link, i) => {
+            const path = getLinkPath(link);
+            
+            const line = linkGroup.append("line")
+                .attr("class", `link link-animated`)
+                .attr("data-type", link.type)
+                .attr("data-index", i)
+                .attr("x1", path.startX)
+                .attr("y1", path.startY)
+                .attr("x2", path.endX)
+                .attr("y2", path.endY)
+                .attr("stroke", markerColors[link.type])
+                .attr("marker-end", `url(#arrow-${link.type})`);
+            
+            linkElements.push(line);
+            
+            if (!["regulates", "coordinates", "audits"].includes(link.type) || 
+                (link.source === "management" && link.target === "coordination")) {
+                const label = linkGroup.append("text")
+                    .attr("class", "link-label")
+                    .attr("x", path.midX)
+                    .attr("y", path.midY - 5)
+                    .attr("text-anchor", "middle")
+                    .text(link.type);
+                linkLabels.push(label);
+            }
+        });
+
+        // Draw nodes
+        const nodeGroup = svg.append("g").attr("class", "nodes");
+        
+        const nodes = Object.entries(nodePositions).map(([id, pos]) => ({
+            id,
+            x: pos.x,
+            y: pos.y,
+            color: nodeColors[id],
+            isOperations: id.startsWith("operations")
+        }));
+
+        const nodeElements = nodeGroup.selectAll(".node")
+            .data(nodes)
+            .enter()
+            .append("g")
+            .attr("class", "node")
+            .attr("transform", d => `translate(${d.x}, ${d.y})`);
+
+        nodeElements.append("rect")
+            .attr("x", -75)
+            .attr("y", -30)
+            .attr("width", 150)
+            .attr("height", d => d.isOperations ? 70 : 60)
+            .attr("rx", 6)
+            .attr("fill", d => d.color)
+            .attr("opacity", 0.9);
+
+        nodeElements.append("text")
+            .attr("class", "node-label")
+            .attr("data-node-id", d => d.id)
+            .attr("y", d => d.isOperations ? -8 : -5)
+            .text(d => {
+                const term = frameworks.vsm.terms[d.id];
+                return term.length > 20 ? term.substring(0, 18) + "..." : term;
+            });
+
+        nodeElements.append("text")
+            .attr("class", "node-sublabel")
+            .attr("data-node-id", d => d.id)
+            .attr("y", d => d.isOperations ? 8 : 12)
+            .text(d => {
+                const term = frameworks.vsm.terms[d.id];
+                const match = term.match(/\(([^)]+)\)/);
+                return match ? `(${match[1]})` : "";
+            });
+
+        // Autonomy bars
+        nodeElements.filter(d => d.isOperations)
+            .append("rect")
+            .attr("class", "autonomy-bar-bg")
+            .attr("x", -50)
+            .attr("y", 22)
+            .attr("width", 100)
+            .attr("height", 6)
+            .attr("rx", 3);
+
+        nodeElements.filter(d => d.isOperations)
+            .append("rect")
+            .attr("class", "autonomy-bar-fill")
+            .attr("data-node-id", d => d.id)
+            .attr("x", -50)
+            .attr("y", 22)
+            .attr("width", 100)
+            .attr("height", 6)
+            .attr("rx", 3)
+            .attr("fill", "#22c55e");
+
+        nodeElements.filter(d => d.isOperations)
+            .append("text")
+            .attr("class", "autonomy-label")
+            .attr("y", 38)
+            .text("autonomy");
+
+        // Tooltip
+        const tooltip = d3.select("#tooltip");
+
+        nodeElements
+            .on("mouseenter", function(event, d) {
+                const aliases = getAliases(d.id);
+                let html = `<h4>Same function, different names:</h4><div class="tooltip-aliases">`;
+                aliases.forEach(a => {
+                    html += `<span><span class="framework">${a.framework}:</span> <span class="term">${a.term}</span></span>`;
+                });
+                html += `</div>`;
+                
+                tooltip.html(html)
+                    .style("left", (event.pageX + 15) + "px")
+                    .style("top", (event.pageY - 10) + "px")
+                    .classed("visible", true);
+            })
+            .on("mouseleave", function() {
+                tooltip.classed("visible", false);
+            });
+
+        // Animation
+        let animationSpeed = 30;
+        
+        function animateEdges() {
+            linkElements.forEach(line => {
+                const currentOffset = parseFloat(line.attr("stroke-dashoffset") || 0);
+                line.attr("stroke-dashoffset", currentOffset - 1);
+            });
+        }
+        
+        let animationInterval = setInterval(animateEdges, animationSpeed);
+        
+        function updateAnimationSpeed(ms) {
+            clearInterval(animationInterval);
+            animationSpeed = ms;
+            animationInterval = setInterval(animateEdges, ms);
+        }
+
+        // Framework switcher
+        const select = document.getElementById("framework-select");
+        const subtitle = document.querySelector(".framework-name");
+        const latencyDisplay = document.getElementById("latency-display");
+        const autonomyDisplay = document.getElementById("autonomy-display");
+        const signalDisplay = document.getElementById("signal-display");
+        const signalBars = document.getElementById("signal-bars").children;
+        const riskWarning = document.getElementById("risk-warning");
+        const riskText = document.getElementById("risk-text");
+        const speedLabel = document.getElementById("speed-label");
+
+        function updateSignalBars(health) {
+            const activeBars = Math.round(health * 5);
+            Array.from(signalBars).forEach((bar, i) => {
+                bar.classList.remove("active", "degraded", "critical");
+                if (i < activeBars) {
+                    if (health > 0.7) {
+                        bar.classList.add("active");
+                    } else if (health > 0.4) {
+                        bar.classList.add("degraded");
+                    } else {
+                        bar.classList.add("critical");
+                    }
+                }
+            });
+        }
+
+        function updateEdgeHealth(health) {
+            linkElements.forEach(line => {
+                const type = line.attr("data-type");
+                const healthyColor = healthyColors[type];
+                const newColor = interpolateColor(healthyColor, degradedColor, health);
+                
+                line.transition()
+                    .duration(500)
+                    .attr("stroke", newColor)
+                    .attr("opacity", 0.3 + (health * 0.7))
+                    .attr("stroke-width", 1.5 + (health * 1.5));
+                
+                // Add/remove glow and flicker
+                if (health > 0.8) {
+                    line.classed("flicker", false);
+                    line.attr("filter", "url(#glow)");
+                } else if (health > 0.5) {
+                    line.classed("flicker", false);
+                    line.attr("filter", null);
+                } else {
+                    line.classed("flicker", true);
+                    line.attr("filter", null);
+                }
+            });
+            
+            // Update arrow markers
+            Object.keys(healthyColors).forEach(type => {
+                const healthyColor = healthyColors[type];
+                const newColor = interpolateColor(healthyColor, degradedColor, health);
+                d3.selectAll(`.arrow-${type}`)
+                    .transition()
+                    .duration(500)
+                    .attr("fill", newColor);
+            });
+            
+            // Fade labels for degraded signals
+            linkLabels.forEach(label => {
+                label.transition()
+                    .duration(500)
+                    .style("opacity", 0.3 + (health * 0.7));
+            });
+        }
+
+        function updateFramework(fwKey) {
+            const fw = frameworks[fwKey];
+            subtitle.textContent = fw.name;
+            
+            // Update meta displays
+            latencyDisplay.textContent = fw.latency.charAt(0).toUpperCase() + fw.latency.slice(1);
+            autonomyDisplay.textContent = fw.autonomyLabel;
+            signalDisplay.textContent = Math.round(fw.signalHealth * 100) + "%";
+            speedLabel.textContent = fw.speedLabel;
+            
+            // Update signal bars
+            updateSignalBars(fw.signalHealth);
+            
+            // Update edge health visualization
+            updateEdgeHealth(fw.signalHealth);
+            
+            // Update warning
+            if (fw.warning) {
+                riskText.textContent = fw.warning;
+                riskWarning.classList.add("visible");
+            } else {
+                riskWarning.classList.remove("visible");
+            }
+            
+            // Update animation speed
+            updateAnimationSpeed(fw.latencyMs);
+            
+            // Update autonomy bars
+            d3.selectAll(".autonomy-bar-fill")
+                .transition()
+                .duration(500)
+                .attr("width", fw.autonomy)
+                .attr("fill", fw.autonomy > 60 ? "#22c55e" : fw.autonomy > 35 ? "#f59e0b" : "#ef4444");
+            
+            // Update node labels
+            d3.selectAll(".node-label")
+                .transition()
+                .duration(150)
+                .style("opacity", 0)
+                .transition()
+                .duration(150)
+                .style("opacity", 1)
+                .text(function() {
+                    const nodeId = this.getAttribute("data-node-id");
+                    const term = fw.terms[nodeId];
+                    if (term.length > 22) {
+                        return term.substring(0, 20) + "...";
+                    }
+                    return term;
+                });
+            
+            d3.selectAll(".node-sublabel")
+                .transition()
+                .duration(150)
+                .style("opacity", 0)
+                .transition()
+                .duration(150)
+                .style("opacity", 1)
+                .text(fwKey === "vsm" ? function() {
+                    const nodeId = this.getAttribute("data-node-id");
+                    const term = fw.terms[nodeId];
+                    const match = term.match(/\(([^)]+)\)/);
+                    return match ? `(${match[1]})` : "";
+                } : "");
+        }
+
+        select.addEventListener("change", function() {
+            updateFramework(this.value);
+        });
+        
+        // Initialize
+        updateFramework("vsm");
+    </script>
+</body>
+</html>
